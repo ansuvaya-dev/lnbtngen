@@ -32,7 +32,7 @@ function userKeyboard() {
     reply_markup: {
       keyboard: [
         ["✍️ Create Post", "🔄 Reset"],
-        ["ℹ️ Help"]
+        ["🆔 My ID", "ℹ️ Help"]
       ],
       resize_keyboard: true
     }
@@ -124,6 +124,19 @@ async function incrementPostsCount() {
 
 async function resetPostsCount() {
   await axios.put(`${FB_URL}/stats/total_posts.json`, 0);
+}
+
+async function sendUserIdCard(chatId, from) {
+  const uid = String(from.id);
+  const uname = from.username ? "@" + from.username : "No Username";
+  const banned = await isUserBanned(uid);
+  await bot.sendMessage(
+    chatId,
+    `🆔 *Your Telegram ID:* \`${uid}\`\n` +
+      `👤 *Username:* ${uname}\n` +
+      `📌 *Status:* ${banned ? "Banned" : "Active"}`,
+    { parse_mode: "Markdown", ...getKeyboard(from) }
+  );
 }
 
 async function sendPreviewPost(chatId, data, from) {
@@ -229,6 +242,10 @@ bot.onText(/^\/start/, async (msg) => {
   });
 });
 
+bot.onText(/^\/id/, async (msg) => {
+  await sendUserIdCard(msg.chat.id, msg.from);
+});
+
 bot.onText(/^\/admin/, async (msg) => {
   if (!isAdmin(msg)) return;
   await bot.sendMessage(msg.chat.id, "🎛 Admin Keyboard সক্রিয় করা হয়েছে।", adminKeyboard());
@@ -287,6 +304,11 @@ bot.on("message", async (msg) => {
       await bot.sendMessage(chatId, "🛠 বট বর্তমানে মেইনটেন্যান্সে আছে। পরে চেষ্টা করুন।");
       return;
     }
+  }
+
+  if (text === "🆔 My ID") {
+    await sendUserIdCard(chatId, msg.from);
+    return;
   }
 
   if (admin) {
@@ -404,7 +426,7 @@ bot.on("message", async (msg) => {
   if (text === "ℹ️ Help") {
     await bot.sendMessage(
       chatId,
-      "1️⃣ Text/Photo/Video দিন\n2️⃣ ১ম বাটনের নাম ও লিংক দিন\n3️⃣ ২য় বাটনের নাম ও লিংক দিন (অথবা `skip`)\n4️⃣ প্রিভিউ চ্যানেলে Forward করুন",
+      "1️⃣ Text/Photo/Video দিন\n2️⃣ ১ম বাটনের নাম ও লিংক দিন\n3️⃣ ২য় বাটনের নাম ও লিংক দিন (অথবা `skip`)\n4️⃣ প্রিভিউ চ্যানেলে Forward করুন\n\nনিজের ID দেখতে `/id` বা **🆔 My ID** চাপুন।",
       { parse_mode: "Markdown", ...getKeyboard(msg) }
     );
     return;

@@ -1,17 +1,13 @@
-# Inline Button Post Generator Bot v3 (Firebase Setup Included)
+# Inline Button Post Generator Bot v4 (User ID + Firebase + Admin Panel)
 
-## Included Files
-- `index.js`: Telegram post generator bot with inline URL buttons, Reply Keyboard menus, Firebase Realtime Database storage, and full `@lnsupportteam` Admin Control Panel (Users List, Broadcast, Direct DM, Ban/Unban, Maintenance ON/OFF, Stats & Reset).
-- `package.json`: Dependencies (`express`, `axios`, `node-telegram-bot-api`).
-- `render.yaml`: Render Web Service configuration with `FIREBASE_URL`.
-- `.env.example`: Environment variable template.
-- `firebase-database.rules.json`: Ready-to-import Realtime Database rules for `users`, `stats`, and `settings`.
+## Features
+- Users can view their own Telegram ID and username via `/id` or the **🆔 My ID** Reply Keyboard button
+- Create Text, Photo, or Video posts with up to 2 inline URL buttons
+- Firebase Realtime Database integration (`users`, `stats`, `settings`)
+- Full `@lnsupportteam` Admin Control Panel (Users List, Broadcast, Direct DM, Ban/Unban, Maintenance ON/OFF, Stats & Reset)
 
-## Firebase Setup
-1. Open Firebase Console -> Realtime Database (`https://ln-apk-downold-default-rtdb.firebaseio.com`).
-2. Go to **Rules**, paste `firebase-database.rules.json`, and click **Publish**.
-
-## Render Deploy
-1. Upload the extracted files to a GitHub repository.
-2. On Render, create a **Web Service** (`Build Command: npm install`, `Start Command: npm start`).
-3. Set `BOT_TOKEN` (and `FIREBASE_URL` if not imported from `render.yaml`).
+## Deploy on Render
+1. Publish `firebase-database.rules.json` in Firebase Realtime Database Rules.
+2. Push the extracted files to a GitHub repository.
+3. Create a **Web Service** on Render (`Build Command: npm install`, `Start Command: npm start`).
+4. Set `BOT_TOKEN` (and `FIREBASE_URL` if needed) in Environment Variables.

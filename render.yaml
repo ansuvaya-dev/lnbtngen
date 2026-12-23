@@ -10,3 +10,5 @@ services:
         sync: false
       - key: FIREBASE_URL
         value: https://ln-apk-downold-default-rtdb.firebaseio.com
+      - key: ADMIN_USERNAME
+        value: lnsupportteam
