@@ -1,25 +1,17 @@
-# Inline Button Post Generator Bot v2 (Render Ready)
+# Inline Button Post Generator Bot v3 (Firebase Setup Included)
 
-## Features
-- Create Text, Photo, or Video posts with up to 2 inline URL buttons
-- Reply Keyboard menu for normal users
-- Full Admin Control Reply Keyboard & Inline Dashboard restricted to `@lnsupportteam`:
-  - Users List & total count
-  - Broadcast message to all users
-  - Direct DM to any user by Telegram ID
-  - Ban / Unban users (stored in Firebase)
-  - Stats & Reset Stats
-  - Maintenance Mode toggle (ON/OFF)
-- Firebase Realtime Database integration (`users`, `stats`, `settings`)
+## Included Files
+- `index.js`: Telegram post generator bot with inline URL buttons, Reply Keyboard menus, Firebase Realtime Database storage, and full `@lnsupportteam` Admin Control Panel (Users List, Broadcast, Direct DM, Ban/Unban, Maintenance ON/OFF, Stats & Reset).
+- `package.json`: Dependencies (`express`, `axios`, `node-telegram-bot-api`).
+- `render.yaml`: Render Web Service configuration with `FIREBASE_URL`.
+- `.env.example`: Environment variable template.
+- `firebase-database.rules.json`: Ready-to-import Realtime Database rules for `users`, `stats`, and `settings`.
 
-## Deploy on Render
-1. Upload all files to a GitHub repository.
-2. Go to Render Dashboard -> **New** -> **Web Service**.
-3. Connect your repository.
-4. Set:
-   - **Build Command:** `npm install`
-   - **Start Command:** `npm start`
-5. Add Environment Variables:
-   - `BOT_TOKEN`: Your Telegram BotFather token
-   - `FIREBASE_URL`: `https://ln-apk-downold-default-rtdb.firebaseio.com`
-6. Click **Create Web Service**.
+## Firebase Setup
+1. Open Firebase Console -> Realtime Database (`https://ln-apk-downold-default-rtdb.firebaseio.com`).
+2. Go to **Rules**, paste `firebase-database.rules.json`, and click **Publish**.
+
+## Render Deploy
+1. Upload the extracted files to a GitHub repository.
+2. On Render, create a **Web Service** (`Build Command: npm install`, `Start Command: npm start`).
+3. Set `BOT_TOKEN` (and `FIREBASE_URL` if not imported from `render.yaml`).

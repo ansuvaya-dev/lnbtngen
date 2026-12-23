@@ -4,31 +4,29 @@ const TelegramBot = require("node-telegram-bot-api");
 
 const BOT_TOKEN = process.env.BOT_TOKEN;
 const PORT = process.env.PORT || 3000;
-const FB_URL = process.env.FIREBASE_URL || "https://ln-apk-downold-default-rtdb.firebaseio.com";
-const ADMIN_USERNAME = "lnsupportteam";
+const DEFAULT_FB_URL = "https://ln-apk-downold-default-rtdb.firebaseio.com";
+const FB_URL = (process.env.FIREBASE_URL || DEFAULT_FB_URL).replace(/\/+$/, "");
+const ADMIN_USERNAME = (process.env.ADMIN_USERNAME || "lnsupportteam").replace(/^@/, "").toLowerCase();
 
 if (!BOT_TOKEN) {
   console.error("BOT_TOKEN missing!");
   process.exit(1);
 }
 
-// Render health check server
 const app = express();
 app.get("/", (req, res) => res.status(200).send("Bot is running"));
-app.listen(PORT, () => console.log(`Server listening on ${PORT}`));
+app.listen(PORT, () => console.log(`Server listening on ${PORT} | Firebase: ${FB_URL}`));
 
 const bot = new TelegramBot(BOT_TOKEN, { polling: true });
 
-// States
-const sessions = new Map();       // uid -> post creation state
-const adminActions = new Map();   // adminUid -> { mode, targetUid }
+const sessions = new Map();
+const adminActions = new Map();
 
 function isAdmin(msgOrFrom) {
   const from = msgOrFrom?.from || msgOrFrom;
   return (from?.username || "").toLowerCase() === ADMIN_USERNAME;
 }
 
-// Normal User Reply Keyboard
 function userKeyboard() {
   return {
     reply_markup: {
@@ -41,7 +39,6 @@ function userKeyboard() {
   };
 }
 
-// Admin Control Reply Keyboard
 function adminKeyboard() {
   return {
     reply_markup: {
@@ -61,32 +58,25 @@ function getKeyboard(msgOrFrom) {
   return isAdmin(msgOrFrom) ? adminKeyboard() : userKeyboard();
 }
 
-// URL normalization
 function normalizeUrl(raw) {
   if (!raw) return "";
   let u = String(raw).trim();
   if (!u) return "";
-  if (u.startsWith("@")) {
-    u = "https://t.me/" + u.slice(1);
-  } else if (!u.startsWith("http://") && !u.startsWith("https://")) {
-    u = "https://" + u;
-  }
+  if (u.startsWith("@")) u = "https://t.me/" + u.slice(1);
+  else if (!u.startsWith("http://") && !u.startsWith("https://")) u = "https://" + u;
   try {
     const parsed = new URL(u);
     if (parsed.protocol === "http:" || parsed.protocol === "https:") {
       return parsed.toString();
     }
-  } catch (_) {
-    return "";
-  }
+  } catch (_) {}
   return "";
 }
 
-// Firebase helpers
 async function saveUserToFirebase(msg) {
   const uid = String(msg.from.id);
   const uname = msg.from.username ? "@" + msg.from.username : "No Username";
-  const existing = await axios.get(`${FB_URL}/users/${uid}.json`).then(r => r.data).catch(() => null);
+  const existing = await axios.get(`${FB_URL}/users/${uid}.json`).then((r) => r.data).catch(() => null);
 
   await axios.put(`${FB_URL}/users/${uid}.json`, {
     telegramid: uid,
@@ -136,7 +126,6 @@ async function resetPostsCount() {
   await axios.put(`${FB_URL}/stats/total_posts.json`, 0);
 }
 
-// Preview post sender
 async function sendPreviewPost(chatId, data, from) {
   const inlineRows = [];
   const u1 = normalizeUrl(data.btn1Url);
@@ -167,7 +156,6 @@ async function sendPreviewPost(chatId, data, from) {
   );
 }
 
-// Admin Dashboard UI
 async function sendAdminDashboard(chatId) {
   const [usersObj, totalPosts, maintenance] = await Promise.all([
     getUsersFromFirebase().catch(() => ({})),
@@ -176,11 +164,11 @@ async function sendAdminDashboard(chatId) {
   ]);
 
   const keys = Object.keys(usersObj);
-  const bannedCount = keys.filter(k => usersObj[k]?.banned).length;
+  const bannedCount = keys.filter((k) => usersObj[k]?.banned).length;
 
   await bot.sendMessage(
     chatId,
-    `🛡 *Admin Control Panel*\n\n` +
+    `🛡 *Admin Control Panel (Firebase)*\n\n` +
       `👥 Total Users: *${keys.length}*\n` +
       `🚫 Banned Users: *${bannedCount}*\n` +
       `✉️ Total Posts: *${totalPosts}*\n` +
@@ -217,20 +205,17 @@ async function sendUsersList(chatId) {
     return `${i + 1}. ${u.username || "No Username"} (\`${u.telegramid || k}\`)${flag}`;
   });
 
-  await bot.sendMessage(
-    chatId,
-    `📋 *Users List (${keys.length})*\n\n` + lines.join("\n"),
-    { parse_mode: "Markdown" }
-  );
+  await bot.sendMessage(chatId, `📋 *Users List (${keys.length})*\n\n` + lines.join("\n"), {
+    parse_mode: "Markdown"
+  });
 }
 
-// Commands
 bot.onText(/^\/start/, async (msg) => {
   const chatId = msg.chat.id;
   const uid = String(msg.from.id);
 
   await saveUserToFirebase(msg).catch(() => {});
-  if (!isAdmin(msg) && await isUserBanned(uid)) {
+  if (!isAdmin(msg) && (await isUserBanned(uid))) {
     await bot.sendMessage(chatId, "🚫 আপনি এই বট থেকে ব্যান হয়েছেন।");
     return;
   }
@@ -238,11 +223,10 @@ bot.onText(/^\/start/, async (msg) => {
   adminActions.delete(uid);
   sessions.set(uid, { step: "content" });
 
-  await bot.sendMessage(
-    chatId,
-    "স্বাগতম! পোস্ট তৈরি করার জন্য *Text, Photo অথবা Video* পাঠান:",
-    { parse_mode: "Markdown", ...getKeyboard(msg) }
-  );
+  await bot.sendMessage(chatId, "স্বাগতম! পোস্ট তৈরি করার জন্য *Text, Photo অথবা Video* পাঠান:", {
+    parse_mode: "Markdown",
+    ...getKeyboard(msg)
+  });
 });
 
 bot.onText(/^\/admin/, async (msg) => {
@@ -258,7 +242,6 @@ bot.onText(/^\/cancel/, async (msg) => {
   await bot.sendMessage(msg.chat.id, "❌ বর্তমান অ্যাকশন বাতিল করা হয়েছে।", getKeyboard(msg));
 });
 
-// Inline callbacks for Admin Panel
 bot.on("callback_query", async (query) => {
   const msg = query.message;
   const chatId = msg.chat.id;
@@ -285,7 +268,6 @@ bot.on("callback_query", async (query) => {
   await bot.answerCallbackQuery(query.id);
 });
 
-// Main message handler
 bot.on("message", async (msg) => {
   const chatId = msg.chat.id;
   const uid = String(msg.from.id);
@@ -307,21 +289,14 @@ bot.on("message", async (msg) => {
     }
   }
 
-  // Admin Keyboard controls
   if (admin) {
     if (text === "🔙 User Menu") {
       adminActions.delete(uid);
       await bot.sendMessage(chatId, "User Keyboard চালু হয়েছে।", userKeyboard());
       return;
     }
-    if (text === "📊 Stats") {
-      await sendAdminDashboard(chatId);
-      return;
-    }
-    if (text === "👥 Users List") {
-      await sendUsersList(chatId);
-      return;
-    }
+    if (text === "📊 Stats") return sendAdminDashboard(chatId);
+    if (text === "👥 Users List") return sendUsersList(chatId);
     if (text === "📢 Broadcast") {
       adminActions.set(uid, { mode: "broadcast" });
       await bot.sendMessage(chatId, "📢 ব্রডকাস্ট মেসেজ লিখুন (বাতিল করতে `/cancel`):", { parse_mode: "Markdown" });
@@ -352,7 +327,6 @@ bot.on("message", async (msg) => {
       return;
     }
 
-    // Multi-step admin actions
     const act = adminActions.get(uid);
     if (act) {
       if (act.mode === "broadcast") {
@@ -360,7 +334,6 @@ bot.on("message", async (msg) => {
         const usersObj = await getUsersFromFirebase().catch(() => ({}));
         const ids = Object.keys(usersObj);
         let sent = 0, failed = 0;
-
         for (const tid of ids) {
           try {
             await bot.sendMessage(tid, `📢 *Announcement*\n\n${text}`, { parse_mode: "Markdown" });
@@ -387,9 +360,15 @@ bot.on("message", async (msg) => {
         adminActions.delete(uid);
         try {
           await bot.sendMessage(targetUid, `📩 *Message from Admin*\n\n${text}`, { parse_mode: "Markdown" });
-          await bot.sendMessage(chatId, `✅ মেসেজ পাঠানো হয়েছে \`${targetUid}\`-এ।`, { parse_mode: "Markdown", ...adminKeyboard() });
+          await bot.sendMessage(chatId, `✅ মেসেজ পাঠানো হয়েছে \`${targetUid}\`-এ।`, {
+            parse_mode: "Markdown",
+            ...adminKeyboard()
+          });
         } catch (_) {
-          await bot.sendMessage(chatId, `❌ \`${targetUid}\`-এ মেসেজ পাঠানো যায়নি।`, { parse_mode: "Markdown", ...adminKeyboard() });
+          await bot.sendMessage(chatId, `❌ \`${targetUid}\`-এ মেসেজ পাঠানো যায়নি।`, {
+            parse_mode: "Markdown",
+            ...adminKeyboard()
+          });
         }
         return;
       }
@@ -397,20 +376,25 @@ bot.on("message", async (msg) => {
       if (act.mode === "ban_uid") {
         adminActions.delete(uid);
         await setUserBanned(text, true);
-        await bot.sendMessage(chatId, `🚫 User \`${text}\` ব্যান করা হয়েছে।`, { parse_mode: "Markdown", ...adminKeyboard() });
+        await bot.sendMessage(chatId, `🚫 User \`${text}\` ব্যান করা হয়েছে।`, {
+          parse_mode: "Markdown",
+          ...adminKeyboard()
+        });
         return;
       }
 
       if (act.mode === "unban_uid") {
         adminActions.delete(uid);
         await setUserBanned(text, false);
-        await bot.sendMessage(chatId, `✅ User \`${text}\` আনব্যান করা হয়েছে।`, { parse_mode: "Markdown", ...adminKeyboard() });
+        await bot.sendMessage(chatId, `✅ User \`${text}\` আনব্যান করা হয়েছে।`, {
+          parse_mode: "Markdown",
+          ...adminKeyboard()
+        });
         return;
       }
     }
   }
 
-  // Common Reply Keyboard actions
   if (text === "✍️ Create Post" || text === "🔄 Reset") {
     sessions.set(uid, { step: "content" });
     await bot.sendMessage(chatId, "নতুন পোস্ট শুরু হয়েছে। Text, Photo বা Video পাঠান:", getKeyboard(msg));
@@ -426,7 +410,6 @@ bot.on("message", async (msg) => {
     return;
   }
 
-  // Post creation flow
   const session = sessions.get(uid);
   if (!session) return;
 
